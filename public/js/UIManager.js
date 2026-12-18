@@ -260,6 +260,7 @@ export class UIManager {
   }
 
   _bindStaticButtons() {
+    this._initMobileViewportHandlers();
     const on = (id, fn) => {
       const node = document.getElementById(id);
       if (node) {
@@ -486,6 +487,9 @@ export class UIManager {
     on('btn-rps-paper', () => this.game.submitRpsChoice('paper'));
     on('btn-rps-scissors', () => this.game.submitRpsChoice('scissors'));
     on('btn-hud-menu', () => this.game.returnToMainMenu());
+    on('btn-hud-fullscreen', () => this.toggleFullscreen());
+    on('btn-menu-fullscreen', () => this.toggleFullscreen());
+    on('btn-enter-landscape-fs', () => this.requestFullscreenLandscape());
 
     // Weapon Hotbar Clicks
     if (this.el.hudWeaponBar) {
@@ -762,6 +766,7 @@ export class UIManager {
       const rps = snap.rps;
       if (rps && levelData?.isRpsShowdown) {
         rpsEl.classList.remove('hidden');
+        this.el.mobileControls?.classList.add('rps-hidden');
         const icons = { rock: '🪨 ROCK', paper: '📄 PAPER', scissors: '✂️ SCISSORS' };
         const redLabel = rps.soloAi ? 'YOU (RED)' : 'RED TEAM';
         const blueLabel = rps.soloAi ? 'AI (BLUE)' : 'BLUE TEAM';
@@ -825,7 +830,22 @@ export class UIManager {
         }
       } else {
         rpsEl.classList.add('hidden');
+        this.el.mobileControls?.classList.remove('rps-hidden');
       }
+    }
+    if (this.el.mobileVehicleBtn) {
+      const hasVehicles = Boolean(
+        levelData?.vehicles?.length
+        || snap.vehicles?.length
+        || levelData?.mode === 'car_race'
+        || levelData?.mode === 'pig_race'
+      );
+      this.el.mobileVehicleBtn.classList.toggle('btn-unused', !hasVehicles);
+    }
+    if (this.el.mobilePowerupBtn) {
+      const localP = snap.players?.find((p) => p.id === localId) || snap.players?.[0];
+      const hasPwr = Boolean(localP?.heldPowerUp || localP?.activePowerUp || levelData?.powerups?.length);
+      this.el.mobilePowerupBtn.classList.toggle('btn-unused', !hasPwr);
     }
 
     // Timer
@@ -1227,9 +1247,86 @@ export class UIManager {
     }
   }
 
+  _isTouchDevice() {
+    return (
+      'ontouchstart' in window
+      || (navigator.maxTouchPoints || 0) > 0
+      || Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    );
+  }
+
+  _isCompactMobileViewport() {
+    const w = window.innerWidth || 0;
+    const h = window.innerHeight || 0;
+    return this._isTouchDevice() || h <= 520 || w <= 860;
+  }
+
+  _initMobileViewportHandlers() {
+    if (this._mobileViewportBound) return;
+    this._mobileViewportBound = true;
+    const sync = () => this.syncMobileLayoutState();
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', () => setTimeout(sync, 120));
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', sync);
+    }
+    sync();
+  }
+
+  syncMobileLayoutState() {
+    const isTouch = this._isTouchDevice();
+    const w = window.innerWidth || 0;
+    const h = window.innerHeight || 0;
+    const isPortraitPhone = isTouch && h > w && w <= 820;
+    const isCompact = isTouch || h <= 520 || w <= 860;
+
+    document.body.classList.toggle('is-touch-device', isTouch);
+    document.body.classList.toggle('is-mobile-compact', isCompact);
+    document.body.classList.toggle('is-mobile-portrait', isPortraitPhone);
+
+    const rot = document.getElementById('rotate-landscape-overlay');
+    if (rot) rot.classList.toggle('hidden', !isPortraitPhone);
+
+    const fsActive = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    document.body.classList.toggle('is-fullscreen', fsActive);
+  }
+
+  async requestFullscreenLandscape() {
+    try {
+      const root = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (root.requestFullscreen) {
+          await root.requestFullscreen({ navigationUI: 'hide' }).catch(() => root.requestFullscreen());
+        } else if (root.webkitRequestFullscreen) {
+          root.webkitRequestFullscreen();
+        }
+      }
+    } catch {}
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        await screen.orientation.lock('landscape');
+      }
+    } catch {}
+    setTimeout(() => this.syncMobileLayoutState(), 120);
+  }
+
+  async toggleFullscreen() {
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        await this.requestFullscreenLandscape();
+      }
+    } catch {}
+    setTimeout(() => this.syncMobileLayoutState(), 120);
+  }
+
   updateTouchControlsVisibility(setting) {
     if (!this.el.mobileControls) return;
-    const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    const isTouchDevice = this._isTouchDevice();
     const show = setting === 'on' || (setting === 'auto' && isTouchDevice);
     this.el.mobileControls.classList.toggle('hidden', !show);
   }
@@ -1253,14 +1350,20 @@ export class UIManager {
 
   showToast(message, type = 'info') {
     if (!this.el.toastContainer) return;
+    const compact = this._isCompactMobileViewport();
+    const maxToasts = compact ? 2 : 4;
+    while (this.el.toastContainer.children.length >= maxToasts) {
+      this.el.toastContainer.firstElementChild?.remove();
+    }
     const el = document.createElement('div');
     el.className = `toast ${type}`;
     el.textContent = message;
     this.el.toastContainer.appendChild(el);
+    const holdMs = compact ? 2000 : 3000;
     setTimeout(() => {
       el.classList.add('fade-out');
-      setTimeout(() => el.remove(), 350);
-    }, 3200);
+      setTimeout(() => el.remove(), 280);
+    }, holdMs);
   }
 
   syncLobbyChampionshipControls(state, isHost) {

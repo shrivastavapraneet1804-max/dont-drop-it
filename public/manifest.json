@@ -1,0 +1,10 @@
+{
+  "name": "DON'T DROP IT v8",
+  "short_name": "Don't Drop It",
+  "description": "3D Physics Party Championship — Play Solo or 4-Player Multiplayer!",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a"
+}

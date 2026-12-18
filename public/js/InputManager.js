@@ -126,12 +126,32 @@ export class InputManager {
   }
 
   bindMobileControls({ joystickBase, joystickKnob, grabBtn, jumpBtn, punchBtn, slideBtn, vehicleBtn, powerupBtn, weaponBtns, cameraArea }) {
+    const bindTap = (btn, handler) => {
+      if (!btn) return;
+      let lastTouchAt = 0;
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        lastTouchAt = Date.now();
+        btn.classList.add('is-pressed');
+        handler();
+      }, { passive: false });
+      const clearPress = () => btn.classList.remove('is-pressed');
+      btn.addEventListener('touchend', clearPress);
+      btn.addEventListener('touchcancel', clearPress);
+      btn.addEventListener('click', (e) => {
+        if (Date.now() - lastTouchAt < 450) return;
+        e.stopPropagation();
+        handler();
+      });
+    };
+
     if (joystickBase && joystickKnob) {
       let activeTouchId = null;
-      const maxRadius = 44;
 
       const updateStick = (clientX, clientY) => {
         const rect = joystickBase.getBoundingClientRect();
+        const maxRadius = Math.max(24, rect.width * 0.42);
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
         let dx = clientX - cx;
@@ -148,6 +168,7 @@ export class InputManager {
 
       joystickBase.addEventListener('touchstart', (e) => {
         e.preventDefault();
+        if (activeTouchId !== null) return;
         const t = e.changedTouches[0];
         activeTouchId = t.identifier;
         updateStick(t.clientX, t.clientY);
@@ -162,90 +183,37 @@ export class InputManager {
         }
       }, { passive: false });
 
-      const resetStick = () => {
-        activeTouchId = null;
-        joystickKnob.style.transform = 'translate(0px, 0px)';
-        this.touchMoveX = 0;
-        this.touchMoveZ = 0;
+      const resetStick = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeTouchId) {
+            activeTouchId = null;
+            joystickKnob.style.transform = 'translate(0px, 0px)';
+            this.touchMoveX = 0;
+            this.touchMoveZ = 0;
+            break;
+          }
+        }
       };
       joystickBase.addEventListener('touchend', resetStick);
       joystickBase.addEventListener('touchcancel', resetStick);
     }
 
-    if (grabBtn) {
-      grabBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        if (this.onGrabToggle) this.onGrabToggle();
-      }, { passive: false });
-      grabBtn.addEventListener('click', () => {
-        if (this.onGrabToggle) this.onGrabToggle();
-      });
-    }
-
-    if (punchBtn) {
-      punchBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        if (this.onPunch) this.onPunch();
-      }, { passive: false });
-      punchBtn.addEventListener('click', () => {
-        if (this.onPunch) this.onPunch();
-      });
-    }
-
-    if (slideBtn) {
-      slideBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        this.touchSlideQueued = true;
-        if (this.onSlide) this.onSlide();
-      }, { passive: false });
-      slideBtn.addEventListener('click', () => {
-        this.touchSlideQueued = true;
-        if (this.onSlide) this.onSlide();
-      });
-    }
+    bindTap(grabBtn, () => { if (this.onGrabToggle) this.onGrabToggle(); });
+    bindTap(punchBtn, () => { if (this.onPunch) this.onPunch(); });
+    bindTap(slideBtn, () => {
+      this.touchSlideQueued = true;
+      if (this.onSlide) this.onSlide();
+    });
 
     if (weaponBtns && typeof weaponBtns === 'object') {
       for (const [wId, btn] of Object.entries(weaponBtns)) {
-        if (!btn) continue;
-        btn.addEventListener('touchstart', (e) => {
-          e.preventDefault();
-          if (this.onWeaponSwitch) this.onWeaponSwitch(wId);
-        }, { passive: false });
-        btn.addEventListener('click', () => {
-          if (this.onWeaponSwitch) this.onWeaponSwitch(wId);
-        });
+        bindTap(btn, () => { if (this.onWeaponSwitch) this.onWeaponSwitch(wId); });
       }
     }
 
-    if (jumpBtn) {
-      jumpBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        this.touchJumpQueued = true;
-      }, { passive: false });
-      jumpBtn.addEventListener('click', () => {
-        this.touchJumpQueued = true;
-      });
-    }
-
-    if (vehicleBtn) {
-      vehicleBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        if (this.onVehicleToggle) this.onVehicleToggle();
-      }, { passive: false });
-      vehicleBtn.addEventListener('click', () => {
-        if (this.onVehicleToggle) this.onVehicleToggle();
-      });
-    }
-
-    if (powerupBtn) {
-      powerupBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        if (this.onUsePowerUp) this.onUsePowerUp();
-      }, { passive: false });
-      powerupBtn.addEventListener('click', () => {
-        if (this.onUsePowerUp) this.onUsePowerUp();
-      });
-    }
+    bindTap(jumpBtn, () => { this.touchJumpQueued = true; });
+    bindTap(vehicleBtn, () => { if (this.onVehicleToggle) this.onVehicleToggle(); });
+    bindTap(powerupBtn, () => { if (this.onPowerUpUse) this.onPowerUpUse(); });
 
     if (cameraArea) {
       let camTouchId = null;

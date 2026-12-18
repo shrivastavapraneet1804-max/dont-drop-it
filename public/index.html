@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
   <title>DON'T DROP IT v8 — 3D Physics Party Championship</title>
   <link rel="stylesheet" href="/styles/main.css" />
   <link rel="stylesheet" href="/styles/menu.css" />
@@ -18,6 +23,16 @@
   </script>
 </head>
 <body>
+  <!-- Mobile Portrait -> Landscape Fullscreen Prompt -->
+  <div id="rotate-landscape-overlay" class="rotate-overlay hidden" role="dialog" aria-label="Rotate to Landscape">
+    <div class="rotate-card">
+      <div class="rotate-phone-icon">📱↻</div>
+      <h2>Rotate to Landscape</h2>
+      <p>DON'T DROP IT plays best in fullscreen landscape mode.</p>
+      <button id="btn-enter-landscape-fs" class="btn primary">⛶ Fullscreen Landscape</button>
+    </div>
+  </div>
+
   <!-- Fullscreen 3D WebGL Canvas -->
   <div id="game-canvas-container"></div>
   <!-- Farting Cat Vision Blur Overlay -->
@@ -38,6 +53,7 @@
       <div class="profile-right">
         <span id="connection-pill" class="conn-pill offline">Local / Offline</span>
         <div class="coin-chip">🪙 <span id="profile-coins">150</span></div>
+        <button id="btn-menu-fullscreen" class="btn small ghost fs-toggle-btn" title="Fullscreen Landscape">⛶</button>
       </div>
     </div>
 
@@ -65,7 +81,7 @@
     <div class="modal-card wide ui-interactive">
       <div class="modal-header">
         <div>
-          <h2>Select Game Mode (13 Modes)</h2>
+          <h2>Select Game Mode (14 Modes)</h2>
           <p class="muted">Play any mode Solo or launch a 4-Player 2-Team Shuffled Points Championship room.</p>
         </div>
         <div class="header-controls">
@@ -364,9 +380,10 @@
 
       <div class="hud-right-panel ui-interactive">
         <span id="hud-net-pill" class="conn-pill hud-net-pill online hidden">Connected</span>
-        <button id="btn-hud-checkpoint" class="btn small ghost" title="Respawn at last checkpoint (R)">Checkpoint</button>
-        <button id="btn-hud-restart" class="btn small ghost" title="Restart match">Restart</button>
-        <button id="btn-hud-menu" class="btn small danger" title="Return to main menu">Menu</button>
+        <button id="btn-hud-fullscreen" class="btn small ghost hud-btn-fs" title="Toggle Fullscreen">⛶</button>
+        <button id="btn-hud-checkpoint" class="btn small ghost hud-btn-cp" title="Respawn at last checkpoint (R)"><span class="hud-btn-ico">🚩</span><span class="hud-btn-txt">Checkpoint</span></button>
+        <button id="btn-hud-restart" class="btn small ghost hud-btn-rst" title="Restart match"><span class="hud-btn-ico">🔄</span><span class="hud-btn-txt">Restart</span></button>
+        <button id="btn-hud-menu" class="btn small danger hud-btn-menu" title="Return to main menu"><span class="hud-btn-ico">☰</span><span class="hud-btn-txt">Menu</span></button>
       </div>
     </div>
 
@@ -396,7 +413,7 @@
       </div>
     </div>
 
-    <div id="hud-boss-bar" class="hud-banner hidden" style="max-width:480px;margin:6px auto;padding:8px 14px;background:rgba(127,29,29,0.92);border:2px solid #facc15;border-radius:12px;">
+    <div id="hud-boss-bar" class="hud-banner boss-bar hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:0.9rem;color:#fef08a;margin-bottom:4px;">
         <span id="hud-boss-name">GIANT BOSS GRANNY 👵👑</span>
         <span id="hud-boss-hp">300 / 300 (100%)</span>
@@ -409,27 +426,27 @@
     <div id="hud-warning" class="hud-banner warning hidden"></div>
 
     <!-- ==================== ROCK PAPER SCISSORS SHOWDOWN OVERLAY ==================== -->
-    <div id="rps-overlay" class="ui-interactive hidden" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(94vw,580px);background:rgba(15,23,42,0.92);border:2px solid #facc15;border-radius:18px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,0.65);z-index:45;text-align:center;color:#f8fafc;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:800;font-size:0.95rem;">
-        <span id="rps-score-red" style="color:#f87171;">RED TEAM: 0</span>
-        <span id="rps-round-badge" style="color:#fde047;background:rgba(250,204,21,0.16);padding:3px 10px;border-radius:999px;font-size:0.82rem;">BEST OF 3 • ROUND 1</span>
-        <span id="rps-score-blue" style="color:#60a5fa;">BLUE TEAM: 0</span>
+    <div id="rps-overlay" class="rps-overlay ui-interactive hidden">
+      <div class="rps-header-row">
+        <span id="rps-score-red" class="rps-score-red">RED TEAM: 0</span>
+        <span id="rps-round-badge" class="rps-round-badge">BEST OF 3 • ROUND 1</span>
+        <span id="rps-score-blue" class="rps-score-blue">BLUE TEAM: 0</span>
       </div>
-      <div id="rps-status-line" style="font-size:0.92rem;font-weight:700;color:#e2e8f0;margin-bottom:8px;">Get Ready...</div>
-      <div id="rps-lock-row" style="display:flex;justify-content:space-between;font-size:0.8rem;color:#cbd5e1;margin-bottom:10px;padding:4px 8px;background:rgba(30,41,59,0.75);border-radius:10px;">
+      <div id="rps-status-line" class="rps-status-line">Get Ready...</div>
+      <div id="rps-lock-row" class="rps-lock-row">
         <span id="rps-your-status">Your Team: Choosing...</span>
-        <span id="rps-timer-pill" style="color:#facc15;font-weight:800;">⏱ 8.0s</span>
+        <span id="rps-timer-pill" class="rps-timer-pill">⏱ 8.0s</span>
         <span id="rps-opp-status">Opponent: Choosing...</span>
       </div>
-      <div id="rps-reveal-box" class="hidden" style="display:flex;justify-content:space-around;align-items:center;padding:10px;margin-bottom:10px;border-radius:12px;background:rgba(30,41,59,0.9);border:1px solid rgba(250,204,21,0.45);">
-        <div><div style="font-size:0.75rem;color:#f87171;font-weight:700;">RED</div><div id="rps-rev-red" style="font-size:2rem;">🪨</div></div>
-        <div id="rps-rev-result" style="font-weight:900;font-size:1.05rem;color:#fde047;">VS</div>
-        <div><div style="font-size:0.75rem;color:#60a5fa;font-weight:700;">BLUE</div><div id="rps-rev-blue" style="font-size:2rem;">✂️</div></div>
+      <div id="rps-reveal-box" class="rps-reveal-box hidden">
+        <div><div class="rps-rev-team red">RED</div><div id="rps-rev-red" class="rps-rev-emoji">🪨</div></div>
+        <div id="rps-rev-result" class="rps-rev-result">VS</div>
+        <div><div class="rps-rev-team blue">BLUE</div><div id="rps-rev-blue" class="rps-rev-emoji">✂️</div></div>
       </div>
-      <div id="rps-buttons" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
-        <button id="btn-rps-rock" class="btn secondary" style="padding:14px 8px;font-size:1rem;font-weight:800;min-height:58px;">🪨 ROCK<br><small style="opacity:0.75;font-weight:500;">[J]</small></button>
-        <button id="btn-rps-paper" class="btn secondary" style="padding:14px 8px;font-size:1rem;font-weight:800;min-height:58px;">📄 PAPER<br><small style="opacity:0.75;font-weight:500;">[K]</small></button>
-        <button id="btn-rps-scissors" class="btn secondary" style="padding:14px 8px;font-size:1rem;font-weight:800;min-height:58px;">✂️ SCISSORS<br><small style="opacity:0.75;font-weight:500;">[L]</small></button>
+      <div id="rps-buttons" class="rps-buttons">
+        <button id="btn-rps-rock" class="btn secondary rps-choice-btn">🪨 ROCK<span class="rps-key-hint"> [J]</span></button>
+        <button id="btn-rps-paper" class="btn secondary rps-choice-btn">📄 PAPER<span class="rps-key-hint"> [K]</span></button>
+        <button id="btn-rps-scissors" class="btn secondary rps-choice-btn">✂️ SCISSORS<span class="rps-key-hint"> [L]</span></button>
       </div>
     </div>
 

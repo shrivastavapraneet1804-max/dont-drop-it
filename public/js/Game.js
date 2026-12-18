@@ -207,10 +207,25 @@ export class Game {
       else if (e.code === 'KeyL') this.submitRpsChoice('scissors');
     });
 
-    window.addEventListener('resize', () => {
-      this.renderer.resize(window.innerWidth, window.innerHeight);
-      this.camera.resize(window.innerWidth, window.innerHeight);
+    const handleViewportResize = () => {
+      const vw = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
+      const vh = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+      const w = Math.max(1, vw || window.innerWidth);
+      const h = Math.max(1, vh || window.innerHeight);
+      this.renderer.resize(w, h);
+      this.camera.resize(w, h);
+    };
+    window.addEventListener('resize', handleViewportResize);
+    window.addEventListener('orientationchange', () => {
+      handleViewportResize();
+      setTimeout(handleViewportResize, 140);
+      setTimeout(handleViewportResize, 350);
     });
+    document.addEventListener('fullscreenchange', () => setTimeout(handleViewportResize, 80));
+    document.addEventListener('webkitfullscreenchange', () => setTimeout(handleViewportResize, 80));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleViewportResize);
+    }
 
     this._startLoop();
   }
@@ -253,6 +268,9 @@ export class Game {
   }
 
   startSoloMatch(mode, difficulty = 'normal', subLevel = 1, hazardOptions = null) {
+    if (this.ui?._isTouchDevice?.()) {
+      this.ui.requestFullscreenLandscape();
+    }
     this.state.isMultiplayer = false;
     this.mode = mode;
     this.difficulty = difficulty;
