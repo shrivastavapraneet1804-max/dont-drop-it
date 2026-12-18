@@ -1,0 +1,128 @@
+/* Responsive Desktop -> Tablet -> Mobile Layout & Touch Safety */
+html, body, #game-canvas {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#game-canvas,
+.mobile-controls,
+.mobile-cam-zone,
+.joystick-base,
+.touch-btn {
+  touch-action: none;
+}
+
+/* Network status indicator states & disconnected lobby badge */
+.conn-pill.warn {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+}
+
+.hud-net-pill {
+  font-size: 0.72rem;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.ready-pill.disconnected {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+.lobby-slot.disconnected {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+/* Safe-area aware mobile controls */
+.joystick-base {
+  left: max(22px, env(safe-area-inset-left, 22px));
+  bottom: max(26px, env(safe-area-inset-bottom, 26px));
+}
+
+.mobile-action-btns {
+  right: max(18px, env(safe-area-inset-right, 18px));
+  bottom: max(24px, env(safe-area-inset-bottom, 24px));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(56px, 68px));
+  gap: 10px;
+}
+
+.touch-btn.vehicle {
+  background: rgba(14, 165, 233, 0.78);
+}
+
+.touch-btn.powerup {
+  background: rgba(168, 85, 247, 0.78);
+}
+
+@media (max-width: 900px) {
+  .hud-top {
+    grid-template-columns: 1fr auto;
+    padding-top: max(10px, env(safe-area-inset-top, 10px));
+    padding-left: max(12px, env(safe-area-inset-left, 12px));
+    padding-right: max(12px, env(safe-area-inset-right, 12px));
+  }
+  .hud-left-panel {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .mp-split,
+  .lobby-layout,
+  .howto-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .menu-overlay {
+    padding: max(14px, env(safe-area-inset-top, 14px)) 16px max(20px, env(safe-area-inset-bottom, 20px));
+  }
+  .top-profile-bar {
+    flex-wrap: wrap;
+  }
+  .menu-nav {
+    max-width: 100%;
+  }
+  .modal-card {
+    padding: 16px;
+  }
+  .hud-meters {
+    margin-bottom: 165px;
+  }
+  .meter-card {
+    min-width: 135px;
+    flex: 1;
+  }
+  .hud-bottom-prompt {
+    display: none;
+  }
+  .touch-btn {
+    width: 58px;
+    height: 58px;
+    font-size: 0.72rem;
+  }
+  .results-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .hud-meters {
+    margin-bottom: 120px;
+    gap: 6px;
+  }
+  .touch-btn {
+    width: 52px;
+    height: 52px;
+    font-size: 0.68rem;
+  }
+  .joystick-base {
+    width: 104px;
+    height: 104px;
+  }
+}

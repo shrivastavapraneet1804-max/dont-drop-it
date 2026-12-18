@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DON'T DROP IT v8 — 3D Physics Party Championship</title>
+  <link rel="stylesheet" href="/styles/main.css" />
+  <link rel="stylesheet" href="/styles/menu.css" />
+  <link rel="stylesheet" href="/styles/game.css" />
+  <link rel="stylesheet" href="/styles/responsive.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.js",
+        "cannon-es": "/vendor/cannon-es/cannon-es.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D WebGL Canvas -->
+  <div id="game-canvas-container"></div>
+  <!-- Farting Cat Vision Blur Overlay -->
+  <div id="fart-blur-overlay" class="fart-blur-overlay hidden">
+    <div class="fart-blur-badge">🐱💨 TOXIC CAT FART! VISION BLURRED!</div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container"></div>
+
+  <!-- ==================== MAIN MENU ==================== -->
+  <section id="screen-menu" class="ui-screen menu-overlay">
+    <div class="top-profile-bar ui-interactive">
+      <div class="profile-chip">
+        <span id="profile-level" class="level-badge">LVL 1</span>
+        <input id="player-name-input" type="text" maxlength="18" aria-label="Player Name" />
+      </div>
+      <div class="profile-right">
+        <span id="connection-pill" class="conn-pill offline">Local / Offline</span>
+        <div class="coin-chip">🪙 <span id="profile-coins">150</span></div>
+      </div>
+    </div>
+
+    <div class="menu-hero">
+      <div class="game-logo-wrap">
+        <span class="logo-eyebrow">FALL GUYS-STYLE 2-TEAM 3D PHYSICS CHAMPIONSHIP</span>
+        <h1 class="game-title">DON'T DROP IT</h1>
+        <p class="logo-sub">4 players. 2 teams. Shuffled chaos rounds. Highest score takes the crown.</p>
+      </div>
+
+      <nav class="menu-nav ui-interactive" aria-label="Main Menu">
+        <button id="btn-play" class="menu-btn primary-cta">▶ PLAY</button>
+        <button id="btn-multiplayer" class="menu-btn accent-cta">🌐 MULTIPLAYER</button>
+        <button id="btn-modes" class="menu-btn">🎮 GAME MODES</button>
+        <button id="btn-howto" class="menu-btn">📖 HOW TO PLAY</button>
+        <button id="btn-cosmetics" class="menu-btn">🎩 COSMETICS</button>
+        <button id="btn-settings" class="menu-btn">⚙️ SETTINGS</button>
+        <button id="btn-stats" class="menu-btn">🏆 STATISTICS</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- ==================== GAME MODES ==================== -->
+  <section id="screen-modes" class="ui-screen modal-overlay hidden">
+    <div class="modal-card wide ui-interactive">
+      <div class="modal-header">
+        <div>
+          <h2>Select Game Mode (13 Modes)</h2>
+          <p class="muted">Play any mode Solo or launch a 4-Player 2-Team Shuffled Points Championship room.</p>
+        </div>
+        <div class="header-controls">
+          <label class="inline-field">
+            Difficulty
+            <select id="solo-difficulty-select">
+              <option value="easy">Easy</option>
+              <option value="normal" selected>Normal</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <button class="btn ghost btn-back-menu">← Back</button>
+        </div>
+      </div>
+      <div class="hazard-toggle-bar">
+        <span class="hazard-bar-label">🎛️ Solo Hazards:</span>
+        <label class="hz-pill"><input id="hz-bull" type="checkbox" checked /> 🐂 Raging Bull</label>
+        <label class="hz-pill"><input id="hz-cat" type="checkbox" checked /> 🐱 Farting Cat</label>
+        <label class="hz-pill"><input id="hz-capybara" type="checkbox" checked /> 🦫 Laser Capybara</label>
+        <label class="hz-pill"><input id="hz-panda" type="checkbox" checked /> 🐼 Momo Panda</label>
+      </div>
+      <div id="modes-grid" class="modes-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== MULTIPLAYER JOIN / CREATE / MATCHMAKING ==================== -->
+  <section id="screen-multiplayer" class="ui-screen modal-overlay hidden">
+    <div class="modal-card wide ui-interactive">
+      <div class="modal-header">
+        <h2>🏆 4-Player 2-Team Shuffled Championship (Red vs Blue)</h2>
+        <button class="btn ghost btn-back-menu">← Back</button>
+      </div>
+
+      <div class="mp-quickmatch-card">
+        <div>
+          <h3>⚡ Quick Match (Fall Guys-Style Shuffled Championship)</h3>
+          <p class="muted">Instantly join a 4-player Red vs Blue Shuffled Points Championship — levels shuffle automatically every round!</p>
+        </div>
+        <div class="qm-controls">
+          <button id="btn-quick-match" class="btn primary">Find Match</button>
+        </div>
+      </div>
+
+      <div class="mp-split">
+        <div class="mp-box">
+          <h3>Create Championship Room</h3>
+          <p class="muted">Open a 4-player Red vs Blue room with a 4-letter code. Rounds shuffle automatically and highest team score wins!</p>
+          <label class="checkbox-inline">
+            <input id="create-room-public" type="checkbox" checked />
+            <span>Public Room (visible in Matchmaking & Room Browser)</span>
+          </label>
+          <button id="btn-create-room" class="btn secondary full">Create Room</button>
+        </div>
+        <div class="mp-box">
+          <h3>Join with Room Code</h3>
+          <p class="muted">Enter your friend's 4-letter room code to join their Red vs Blue Championship.</p>
+          <div class="join-row">
+            <input id="join-code-input" type="text" maxlength="6" placeholder="e.g. K7M2" />
+            <button id="btn-join-room" class="btn secondary">Join</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="public-rooms-section">
+        <div class="public-rooms-header">
+          <h3>🌐 Open Public Rooms</h3>
+          <button id="btn-refresh-rooms" class="btn small ghost">↻ Refresh</button>
+        </div>
+        <div id="public-rooms-list" class="public-rooms-list">
+          <div class="muted">Loading open rooms...</div>
+        </div>
+      </div>
+
+      <div id="mp-error" class="error-msg"></div>
+    </div>
+  </section>
+
+  <!-- ==================== MULTIPLAYER LOBBY ==================== -->
+  <section id="screen-lobby" class="ui-screen modal-overlay hidden">
+    <div class="modal-card wide ui-interactive">
+      <div class="modal-header">
+        <div>
+          <h2>🏆 2-Team Shuffled Points Championship Lobby</h2>
+          <div class="code-row">
+            <span>Room Code:</span>
+            <strong id="lobby-code" class="room-code-badge">----</strong>
+            <button id="btn-copy-code" class="btn small ghost">Copy</button>
+          </div>
+        </div>
+        <button id="btn-lobby-leave" class="btn danger small">Leave Room</button>
+      </div>
+
+      <div class="lobby-layout">
+        <div id="lobby-players" class="lobby-players"></div>
+        <div class="lobby-settings">
+          <h3>🏆 Shuffled Championship Settings</h3>
+          <p class="muted" style="font-size:0.84rem;margin:0 0 10px 0;">4 players split into <strong>Red vs Blue</strong>. Levels shuffle automatically each round — team with the highest total points wins!</p>
+          <div id="lobby-championship-box" class="championship-settings">
+            <label class="field">
+              Shuffled Rounds
+              <select id="lobby-rounds-select">
+                <option value="3">3 Shuffled Rounds</option>
+                <option value="5" selected>5 Shuffled Rounds</option>
+                <option value="7">7 Shuffled Rounds</option>
+                <option value="10">10 Shuffled Rounds</option>
+              </select>
+            </label>
+            <label class="checkbox-inline">
+              <input id="lobby-modifiers-toggle" type="checkbox" checked />
+              <span>Synchronized Random Modifiers</span>
+            </label>
+          </div>
+          <label class="field">
+            Starting Mode
+            <select id="lobby-mode-select">
+              <option value="glass_run">🪟 Glass Run</option>
+              <option value="pizza_panic">🍕 Pizza Panic</option>
+              <option value="grandpa_express">👴 Grandpa Express</option>
+              <option value="random_chaos">🎲 Random Chaos</option>
+              <option value="protect_donut">🍩 Protect Your Donut (PvP)</option>
+              <option value="giant_noodles">🍜 Giant Bowl of Noodles</option>
+              <option value="car_race">🏎️ Car Race</option>
+              <option value="protect_grandpa">👵 Protect Grandpa vs Granny</option>
+              <option value="toilet_paper_delivery">🚽 Toilet Paper Delivery</option>
+              <option value="subway_surfer">🚇 Subway Surfer Express</option>
+              <option value="mini_militia">🪖 Mini Militia Combat Arena</option>
+              <option value="pig_race">🐷 Pig Race vs Bulls</option>
+              <option value="rps_showdown">✊ Rock Paper Scissors Showdown</option>
+              <option value="endless_climb">🏗️ Endless Climb</option>
+            </select>
+          </label>
+          <label class="field">
+            Difficulty
+            <select id="lobby-diff-select">
+              <option value="easy">Easy</option>
+              <option value="normal" selected>Normal</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <label class="checkbox-inline">
+            <input id="lobby-public-toggle" type="checkbox" checked />
+            <span>Public Room (Open to Quick Match)</span>
+          </label>
+          <p id="lobby-status-msg" class="muted"></p>
+          <div class="lobby-actions">
+            <button id="btn-lobby-swap-team" class="btn ghost full">🔄 Swap Team (Red / Blue)</button>
+            <button id="btn-lobby-ready" class="btn secondary full">Ready Up</button>
+            <button id="btn-lobby-start" class="btn primary full">Start Championship</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== HOW TO PLAY ==================== -->
+  <section id="screen-howto" class="ui-screen modal-overlay hidden">
+    <div class="modal-card wide ui-interactive">
+      <div class="modal-header">
+        <h2>How to Play</h2>
+        <button class="btn ghost btn-back-menu">← Back</button>
+      </div>
+      <div class="howto-grid">
+        <div class="howto-box">
+          <h3>Controls (Desktop)</h3>
+          <ul>
+            <li><strong>W A S D</strong> — Move character / Steer Car or Rideable Pig</li>
+            <li><strong>E</strong> — Grab or release glowing object handle</li>
+            <li><strong>SPACE</strong> — Jump (<strong>Double Jump</strong> in Subway Surfer &amp; Mini Militia, <strong>Hurdle Jump</strong> in Pig Race!)</li>
+            <li><strong>S / Ctrl</strong> — Slide under overhead signs in Subway Surfer</li>
+            <li><strong>SHIFT</strong> — Sprint / Boost</li>
+            <li><strong>1–5 / C</strong> — Switch Weapon: <strong>Mini Militia</strong> (AK-47, Sniper, Bazooka, Shotgun, Pan), <strong>Protect Grandpa &amp; Donut</strong> (Pan, Blaster, Hammer), <strong>All Other Modes</strong> (Frying Pan only!)</li>
+            <li><strong>V</strong> — Attack / Fire Weapon</li>
+            <li><strong>F</strong> — Enter / Exit Car (Pizza Sub-Level 3+) or Motor Boat</li>
+            <li><strong>Q</strong> — Use Held Power-Up • <strong>TAB</strong> — Scoreboard • <strong>R</strong> — Respawn</li>
+          </ul>
+        </div>
+        <div class="howto-box">
+          <h3>Fall Guys-Style Points Championship</h3>
+          <ul>
+            <li>4 players split into <strong>Team Red vs Team Blue</strong> across automatically shuffled rounds.</li>
+            <li>Earn points every round for completions, speed, stability, and eliminations — highest team score wins!</li>
+            <li>In <strong>Pig Race</strong>, ride your pig over hay bales and twin sky bridges while Raging Bulls chase from behind.</li>
+            <li>In <strong>Mini Militia Arena</strong>, battle with AK-47, Sniper, Bazooka &amp; Shotgun to reach the team kill target first!</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== COSMETICS ==================== -->
+  <section id="screen-cosmetics" class="ui-screen modal-overlay hidden">
+    <div class="modal-card wide ui-interactive">
+      <div class="modal-header">
+        <div>
+          <h2>Crew Cosmetics</h2>
+          <p class="muted">Unlock hats, uniforms, carry animations, and victory poses using Coins.</p>
+        </div>
+        <div class="header-controls">
+          <div class="coin-chip">🪙 <span id="cosmetics-coins">0</span></div>
+          <button class="btn ghost btn-back-menu">← Back</button>
+        </div>
+      </div>
+      <div id="cosmetics-container" class="cosmetics-scroll"></div>
+    </div>
+  </section>
+
+  <!-- ==================== SETTINGS ==================== -->
+  <section id="screen-settings" class="ui-screen modal-overlay hidden">
+    <div class="modal-card ui-interactive">
+      <div class="modal-header">
+        <h2>Settings</h2>
+        <button class="btn ghost btn-back-menu">← Back</button>
+      </div>
+      <div class="settings-list">
+        <label class="setting-row">
+          <span>Master Volume</span>
+          <input id="set-volume" type="range" min="0" max="1" step="0.05" value="0.75" />
+        </label>
+        <label class="setting-row">
+          <span>Sound Effects Enabled</span>
+          <input id="set-sfx" type="checkbox" checked />
+        </label>
+        <label class="setting-row">
+          <span>Camera Sensitivity</span>
+          <input id="set-sens" type="range" min="0.4" max="2.0" step="0.1" value="1.0" />
+        </label>
+        <label class="setting-row">
+          <span>Graphics Quality</span>
+          <select id="set-quality">
+            <option value="low">Low (Max FPS)</option>
+            <option value="medium">Medium</option>
+            <option value="high" selected>High (Shadows)</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span>Mobile Touch Controls</span>
+          <select id="set-touch">
+            <option value="auto" selected>Auto-Detect</option>
+            <option value="on">Always Show</option>
+            <option value="off">Always Hide</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STATISTICS & LEADERBOARDS ==================== -->
+  <section id="screen-stats" class="ui-screen modal-overlay hidden">
+    <div class="modal-card wide ui-interactive">
+      <div class="modal-header">
+        <h2>Statistics, Achievements & Leaderboards</h2>
+        <button class="btn ghost btn-back-menu">← Back</button>
+      </div>
+      <div id="stats-container" class="stats-grid"></div>
+      <h3 class="subhead">Achievements</h3>
+      <div id="achievements-container" class="ach-grid"></div>
+      <div class="lb-header">
+        <h3 class="subhead">Server Leaderboards</h3>
+        <select id="leaderboard-mode-select">
+          <option value="glass_run">Glass Run</option>
+          <option value="pizza_panic">Pizza Panic</option>
+          <option value="grandpa_express">Grandpa Express</option>
+          <option value="random_chaos">Random Chaos</option>
+          <option value="protect_donut">Protect Your Donut</option>
+          <option value="giant_noodles">Giant Bowl of Noodles</option>
+          <option value="car_race">Car Race</option>
+          <option value="protect_grandpa">Protect Grandpa</option>
+          <option value="toilet_paper_delivery">Toilet Paper Delivery</option>
+          <option value="subway_surfer">Subway Surfer Express</option>
+          <option value="mini_militia">Mini Militia Combat Arena</option>
+          <option value="pig_race">Pig Race vs Bulls</option>
+          <option value="rps_showdown">Rock Paper Scissors Showdown</option>
+          <option value="endless_climb">Endless Climb</option>
+        </select>
+      </div>
+      <div id="leaderboard-list" class="lb-list"></div>
+    </div>
+  </section>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <section id="screen-hud" class="ui-screen hud-layer hidden">
+    <div class="hud-top">
+      <div class="hud-left-panel">
+        <div id="hud-mode-title" class="hud-title">Glass Run</div>
+        <div id="hud-section" class="hud-section">Section 1: Training Floor</div>
+        <div id="hud-hint" class="hud-hint">Press E near the glowing handles to grab!</div>
+      </div>
+
+      <div class="hud-center-panel">
+        <div class="hud-timer-row">
+          <span id="hud-timer" class="hud-timer">0:00</span>
+          <span id="hud-progress-label" class="hud-prog-label">Progress: 0%</span>
+        </div>
+        <div class="bar-track thin"><div id="hud-progress-bar" class="bar-fill gold" style="width:0%"></div></div>
+      </div>
+
+      <div class="hud-right-panel ui-interactive">
+        <span id="hud-net-pill" class="conn-pill hud-net-pill online hidden">Connected</span>
+        <button id="btn-hud-checkpoint" class="btn small ghost" title="Respawn at last checkpoint (R)">Checkpoint</button>
+        <button id="btn-hud-restart" class="btn small ghost" title="Restart match">Restart</button>
+        <button id="btn-hud-menu" class="btn small danger" title="Return to main menu">Menu</button>
+      </div>
+    </div>
+
+    <div id="hud-chaos-banner" class="hud-banner chaos hidden"></div>
+    <div id="hud-competitive-bar" class="hud-competitive-bar hidden">
+      <div class="comp-team red">
+        <span class="comp-dot red"></span>
+        <strong id="hud-red-score">RED 0</strong>
+        <span id="hud-red-meta" class="comp-meta">100% HP • 0%</span>
+      </div>
+      <div class="comp-center">
+        <span id="hud-round-badge">ROUND 1/5</span>
+        <span id="hud-modifier-badge" class="modifier-pill hidden">⚖️ Standard</span>
+        <span id="hud-finish-countdown" class="finish-cd-pill hidden">⏱ 25s LEFT</span>
+      </div>
+      <div class="comp-team blue">
+        <span id="hud-blue-meta" class="comp-meta">100% HP • 0%</span>
+        <strong id="hud-blue-score">0 BLUE</strong>
+        <span class="comp-dot blue"></span>
+      </div>
+    </div>
+
+    <div id="scoreboard-overlay" class="scoreboard-overlay hidden">
+      <div class="scoreboard-card">
+        <h3>🏆 Match &amp; Championship Scoreboard (TAB)</h3>
+        <div id="scoreboard-body" class="scoreboard-body"></div>
+      </div>
+    </div>
+
+    <div id="hud-boss-bar" class="hud-banner hidden" style="max-width:480px;margin:6px auto;padding:8px 14px;background:rgba(127,29,29,0.92);border:2px solid #facc15;border-radius:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:0.9rem;color:#fef08a;margin-bottom:4px;">
+        <span id="hud-boss-name">GIANT BOSS GRANNY 👵👑</span>
+        <span id="hud-boss-hp">300 / 300 (100%)</span>
+      </div>
+      <div class="bar-track" style="height:10px;background:rgba(0,0,0,0.45);border-radius:6px;overflow:hidden;">
+        <div id="hud-boss-fill" class="bar-fill" style="width:100%;background:linear-gradient(90deg,#ef4444,#f59e0b);"></div>
+      </div>
+    </div>
+
+    <div id="hud-warning" class="hud-banner warning hidden"></div>
+
+    <!-- ==================== ROCK PAPER SCISSORS SHOWDOWN OVERLAY ==================== -->
+    <div id="rps-overlay" class="ui-interactive hidden" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(94vw,580px);background:rgba(15,23,42,0.92);border:2px solid #facc15;border-radius:18px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,0.65);z-index:45;text-align:center;color:#f8fafc;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:800;font-size:0.95rem;">
+        <span id="rps-score-red" style="color:#f87171;">RED TEAM: 0</span>
+        <span id="rps-round-badge" style="color:#fde047;background:rgba(250,204,21,0.16);padding:3px 10px;border-radius:999px;font-size:0.82rem;">BEST OF 3 • ROUND 1</span>
+        <span id="rps-score-blue" style="color:#60a5fa;">BLUE TEAM: 0</span>
+      </div>
+      <div id="rps-status-line" style="font-size:0.92rem;font-weight:700;color:#e2e8f0;margin-bottom:8px;">Get Ready...</div>
+      <div id="rps-lock-row" style="display:flex;justify-content:space-between;font-size:0.8rem;color:#cbd5e1;margin-bottom:10px;padding:4px 8px;background:rgba(30,41,59,0.75);border-radius:10px;">
+        <span id="rps-your-status">Your Team: Choosing...</span>
+        <span id="rps-timer-pill" style="color:#facc15;font-weight:800;">⏱ 8.0s</span>
+        <span id="rps-opp-status">Opponent: Choosing...</span>
+      </div>
+      <div id="rps-reveal-box" class="hidden" style="display:flex;justify-content:space-around;align-items:center;padding:10px;margin-bottom:10px;border-radius:12px;background:rgba(30,41,59,0.9);border:1px solid rgba(250,204,21,0.45);">
+        <div><div style="font-size:0.75rem;color:#f87171;font-weight:700;">RED</div><div id="rps-rev-red" style="font-size:2rem;">🪨</div></div>
+        <div id="rps-rev-result" style="font-weight:900;font-size:1.05rem;color:#fde047;">VS</div>
+        <div><div style="font-size:0.75rem;color:#60a5fa;font-weight:700;">BLUE</div><div id="rps-rev-blue" style="font-size:2rem;">✂️</div></div>
+      </div>
+      <div id="rps-buttons" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+        <button id="btn-rps-rock" class="btn secondary" style="padding:14px 8px;font-size:1rem;font-weight:800;min-height:58px;">🪨 ROCK<br><small style="opacity:0.75;font-weight:500;">[J]</small></button>
+        <button id="btn-rps-paper" class="btn secondary" style="padding:14px 8px;font-size:1rem;font-weight:800;min-height:58px;">📄 PAPER<br><small style="opacity:0.75;font-weight:500;">[K]</small></button>
+        <button id="btn-rps-scissors" class="btn secondary" style="padding:14px 8px;font-size:1rem;font-weight:800;min-height:58px;">✂️ SCISSORS<br><small style="opacity:0.75;font-weight:500;">[L]</small></button>
+      </div>
+    </div>
+
+    <div class="hud-meters">
+      <div class="meter-card">
+        <div class="meter-head"><span>Durability</span><strong id="hud-durability-val">100%</strong></div>
+        <div class="bar-track"><div id="hud-durability-bar" class="bar-fill" style="width:100%"></div></div>
+        <div id="hud-crack-stage" class="meter-sub">Stage 1: Intact</div>
+      </div>
+
+      <div class="meter-card">
+        <div class="meter-head"><span>Stability</span><strong id="hud-stability-val">100%</strong></div>
+        <div class="bar-track"><div id="hud-stability-bar" class="bar-fill" style="width:100%"></div></div>
+        <div id="hud-carriers" class="carrier-list"></div>
+      </div>
+
+      <div id="hud-pizza-box" class="meter-card pizza hidden">
+        <div class="meter-head"><span>🍕 Pizzas</span><strong id="hud-pizza-count">50 / 50</strong></div>
+        <div id="hud-pizza-teams" class="meter-sub hidden">🔴 Red: 0  |  🔵 Blue: 0</div>
+      </div>
+      <div id="hud-powerup-box" class="meter-card hidden">
+        <div class="meter-head"><span>⚡ Power-Up</span><strong id="hud-powerup-val">None</strong></div>
+      </div>
+
+      <div id="hud-grandpa-box" class="meter-card grandpa hidden">
+        <div class="meter-head"><span>😴 Grandpa Sleep</span><strong id="hud-sleep-val">100%</strong></div>
+        <div class="bar-track"><div id="hud-sleep-bar" class="bar-fill purple" style="width:100%"></div></div>
+        <div id="hud-sleep-status" class="meter-sub">Deep Sleep (Zzz...)</div>
+      </div>
+
+      <div id="hud-hp-box" class="meter-card hp-card">
+        <div class="meter-head"><span>❤️ Health</span><strong id="hud-hp-val">100 / 100</strong></div>
+        <div class="bar-track"><div id="hud-hp-bar" class="bar-fill hp" style="width:100%"></div></div>
+        <div id="hud-hp-sub" class="meter-sub">Ready for Combat</div>
+      </div>
+
+      <div id="hud-enemies-box" class="meter-card enemies-card hidden">
+        <div class="meter-head"><span id="hud-enemies-label">👵 Enemies Left</span><strong id="hud-enemies-val">0</strong></div>
+        <div id="hud-enemies-sub" class="meter-sub">Eliminate with [V] or reach Sanctuary!</div>
+      </div>
+    </div>
+
+    <div id="hud-weapon-bar" class="hud-weapon-bar ui-interactive">
+      <button class="weapon-slot active" data-weapon="pan" title="Frying Pan [1]">[1] 🏏 Pan</button>
+    </div>
+
+    <div id="hud-grab-prompt" class="hud-bottom-prompt">[E] Grab • [V] Attack • [F] Vehicle • [Q] Power-Up • [SPACE] Jump</div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="mobile-controls" class="mobile-controls hidden">
+      <div id="mobile-camera-area" class="mobile-cam-zone"></div>
+      <div id="mobile-joystick-base" class="joystick-base ui-interactive">
+        <div id="mobile-joystick-knob" class="joystick-knob"></div>
+      </div>
+      <div class="mobile-action-btns ui-interactive">
+        <button id="mobile-vehicle-btn" class="touch-btn vehicle">CAR</button>
+        <button id="mobile-powerup-btn" class="touch-btn powerup">PWR</button>
+        <button id="mobile-grab-btn" class="touch-btn grab">GRAB</button>
+        <button id="mobile-punch-btn" class="touch-btn punch">FIRE</button>
+        <button id="mobile-slide-btn" class="touch-btn slide">SLIDE</button>
+        <button id="mobile-jump-btn" class="touch-btn jump">JUMP</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== RESULTS SCREEN ==================== -->
+  <section id="screen-results" class="ui-screen modal-overlay hidden">
+    <div class="modal-card ui-interactive">
+      <div id="results-banner" class="results-banner win">DELIVERY COMPLETE!</div>
+      <p id="results-reason" class="results-reason"></p>
+      <div id="results-stats-grid" class="results-stats-grid"></div>
+      <div id="results-rewards" class="results-rewards"></div>
+      <div id="results-auto-next" class="results-auto-next hidden">
+        <span id="results-auto-text">🚀 Next Sub-Level starting in 3...</span>
+        <button id="btn-cancel-auto" class="btn small ghost">Cancel</button>
+      </div>
+      <div class="results-actions">
+        <button id="btn-results-retry" class="btn secondary">🔄 Retry</button>
+        <button id="btn-results-lobby" class="btn secondary">Return to Lobby</button>
+        <button id="btn-results-menu" class="btn ghost">Main Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
