@@ -1,6 +1,8 @@
+import { apiUrl, isPlaygamaAvailable, saveBridgeProfile } from './PlaygamaBridge.js';
+
 /**
  * Centralized client state, progression, cosmetics, achievements, settings,
- * hazard toggles, and LocalStorage + optional Server Profile synchronization.
+ * hazard toggles, and LocalStorage + Playgama Bridge + optional Server Profile synchronization.
  */
 export const ACHIEVEMENTS_CATALOG = [
   { id: 'first_delivery', title: 'First Delivery', desc: 'Complete your first delivery in any mode.', rewardCoins: 100, icon: '🏆' },
@@ -42,8 +44,8 @@ export const COSMETICS_CATALOG = {
 const STORAGE_KEY = 'dont_drop_it_profile_v1';
 
 export class GameState {
-  constructor() {
-    this.profile = this._loadLocal();
+  constructor(initialProfileJson = null) {
+    this.profile = this._loadLocal(initialProfileJson);
     this.screen = 'menu'; // menu | modes | lobby | playing | results | howto | cosmetics | settings | stats
     this.selectedMode = 'glass_run';
     this.selectedDifficulty = 'normal';
@@ -95,19 +97,31 @@ export class GameState {
     };
   }
 
-  _loadLocal() {
+  _parseProfile(raw) {
+    if (!raw) return null;
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const def = this._defaultProfile();
+    return {
+      ...def,
+      ...parsed,
+      stats: { ...def.stats, ...(parsed.stats || {}) },
+      cosmetics: { ...def.cosmetics, ...(parsed.cosmetics || {}) },
+      settings: { ...def.settings, ...(parsed.settings || {}) }
+    };
+  }
+
+  _loadLocal(initialProfileJson = null) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const def = this._defaultProfile();
-        return {
-          ...def,
-          ...parsed,
-          stats: { ...def.stats, ...(parsed.stats || {}) },
-          cosmetics: { ...def.cosmetics, ...(parsed.cosmetics || {}) },
-          settings: { ...def.settings, ...(parsed.settings || {}) }
-        };
+      if (initialProfileJson) {
+        const merged = this._parseProfile(initialProfileJson);
+        if (merged) return merged;
+      }
+      if (!isPlaygamaAvailable()) {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const merged = this._parseProfile(raw);
+          if (merged) return merged;
+        }
       }
     } catch {
       // Ignore storage errors
@@ -118,6 +132,10 @@ export class GameState {
   }
 
   _saveLocal(data = this.profile) {
+    if (isPlaygamaAvailable()) {
+      saveBridgeProfile(data);
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
@@ -128,7 +146,7 @@ export class GameState {
   async syncToServer() {
     this._saveLocal();
     try {
-      await fetch(`/api/profile/${encodeURIComponent(this.profile.id)}`, {
+      await fetch(apiUrl(`/api/profile/${encodeURIComponent(this.profile.id)}`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(this.profile)

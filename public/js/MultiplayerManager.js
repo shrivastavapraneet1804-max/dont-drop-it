@@ -1,5 +1,6 @@
 import { NetworkState } from './multiplayer/NetworkState.js';
 import { ClientRoomManager } from './multiplayer/RoomManager.js';
+import { getServerBaseUrl, isPlaygamaAvailable } from './PlaygamaBridge.js';
 
 const SESSION_KEY = 'ddi_mp_session_v7';
 
@@ -26,7 +27,7 @@ export class MultiplayerManager {
   }
 
   _loadStoredSession() {
-    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (isPlaygamaAvailable() || typeof window === 'undefined' || !window.sessionStorage) return;
     try {
       const raw = window.sessionStorage.getItem(SESSION_KEY);
       if (raw) {
@@ -42,7 +43,7 @@ export class MultiplayerManager {
   _saveSession(code, token) {
     if (token) this.playerToken = token;
     if (code !== undefined) this.activeRoomCode = code;
-    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (isPlaygamaAvailable() || typeof window === 'undefined' || !window.sessionStorage) return;
     try {
       window.sessionStorage.setItem(SESSION_KEY, JSON.stringify({
         code: this.activeRoomCode,
@@ -65,13 +66,15 @@ export class MultiplayerManager {
       return null;
     }
 
-    this.socket = window.io({
+    const serverUrl = getServerBaseUrl();
+    const ioOpts = {
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: 12,
       reconnectionDelay: 600,
       reconnectionDelayMax: 3000
-    });
+    };
+    this.socket = serverUrl ? window.io(serverUrl, ioOpts) : window.io(ioOpts);
 
     const startPingLoop = () => {
       if (this._pingTimer) clearInterval(this._pingTimer);

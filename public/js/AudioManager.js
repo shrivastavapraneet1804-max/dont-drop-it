@@ -8,6 +8,7 @@ export class AudioManager {
     this.ctx = null;
     this.masterVolume = 0.75;
     this.enabled = true;
+    this.platformMuted = false;
     this.lastFootstepMs = 0;
     this.lastSnoreMs = 0;
     this.lastWindMs = 0;
@@ -15,7 +16,7 @@ export class AudioManager {
   }
 
   _ensureCtx() {
-    if (!this.enabled) return null;
+    if (!this.enabled || this.platformMuted) return null;
     if (!this.ctx && typeof window !== 'undefined') {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
@@ -30,6 +31,16 @@ export class AudioManager {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  setPlatformMuted(muted) {
+    this.platformMuted = Boolean(muted);
+    if (!this.ctx) return;
+    if (this.platformMuted && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    } else if (!this.platformMuted && this.enabled && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   setVolume(vol, enabled = true) {

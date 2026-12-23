@@ -24,6 +24,15 @@ const roomManager = new RoomManager(io, storage);
 
 app.use(express.json({ limit: '100kb' }));
 
+// Allow cross-origin REST API requests from external static embeds (e.g. Playgama)
+app.use('/api', (req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
 // Serve Three.js and Cannon-es directly from node_modules so the game works 100% locally with zero CDN dependency
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three/build')));
 app.use('/vendor/cannon-es', express.static(path.join(__dirname, 'node_modules/cannon-es/dist')));

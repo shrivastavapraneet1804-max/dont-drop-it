@@ -13,6 +13,7 @@ import { GameCamera } from './Camera.js';
 import { InputManager } from './InputManager.js';
 import { AudioManager } from './AudioManager.js';
 import { MultiplayerManager } from './MultiplayerManager.js';
+import { apiUrl, showBridgeInterstitial } from './PlaygamaBridge.js';
 
 /**
  * Master Client Game Controller (v6).
@@ -47,6 +48,7 @@ export class Game {
     this.levelData = null;
 
     this.running = false;
+    this.platformPaused = false;
     this.mode = 'glass_run';
     this.difficulty = 'normal';
     this.subLevel = 1;
@@ -238,8 +240,16 @@ export class Game {
     this.ui.updateTouchControlsVisibility(s.showTouchControls);
   }
 
+  setPlatformPaused(paused) {
+    this.platformPaused = Boolean(paused);
+    if (!this.platformPaused) {
+      this.lastFrameMs = performance.now();
+    }
+  }
+
   returnToMainMenu() {
     this.ui.cancelAutoAdvance?.();
+    const shouldShowAd = !this.state.isMultiplayer && this.matchStatus !== 'menu';
     if (this.state.isMultiplayer) {
       this.multiplayer.leaveRoom();
       this.state.isMultiplayer = false;
@@ -248,6 +258,7 @@ export class Game {
     this.matchStatus = 'menu';
     this.renderer.setMenuMode(true);
     this.camera.setMode('menu');
+    if (shouldShowAd) showBridgeInterstitial();
     this.state.screen = 'menu';
     this.ui.showScreen('menu');
   }
@@ -693,6 +704,7 @@ export class Game {
         this.ui.showToast('Multiplayer rounds are controlled by the server.', 'info');
       }
     } else {
+      showBridgeInterstitial();
       this.startSoloMatch(this.mode, this.difficulty, this.subLevel, this.hazardOptions);
     }
   }
@@ -1100,7 +1112,7 @@ export class Game {
     };
 
     if (results.score > 0) {
-      fetch(`/api/leaderboard/${encodeURIComponent(this.mode)}`, {
+      fetch(apiUrl(`/api/leaderboard/${encodeURIComponent(this.mode)}`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1765,6 +1777,11 @@ export class Game {
       requestAnimationFrame(tick);
       const dt = Math.min(0.05, (now - this.lastFrameMs) / 1000) || 1 / 60;
       this.lastFrameMs = now;
+
+      if (this.platformPaused) {
+        this.renderer.render(this.camera.camera);
+        return;
+      }
 
       const { dx, dy } = this.input.consumeMouseDelta();
       this.camera.applyLookDelta(dx, dy);

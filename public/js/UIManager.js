@@ -1,5 +1,6 @@
 import { ACHIEVEMENTS_CATALOG, COSMETICS_CATALOG } from './GameState.js';
 import { WEAPONS, getAllowedWeaponsForMode } from './physics/CombatSystem.js';
+import { apiUrl } from './PlaygamaBridge.js';
 
 export const GAME_MODES_INFO = [
   {
@@ -1179,7 +1180,7 @@ export class UIManager {
     if (!this.el.publicRoomsList) return;
     this.el.publicRoomsList.innerHTML = '<div class="muted">Searching for open public rooms...</div>';
     try {
-      const resp = await fetch('/api/rooms');
+      const resp = await fetch(apiUrl('/api/rooms'));
       const data = await resp.json();
       const rooms = data.rooms || [];
       if (rooms.length === 0) {
@@ -1222,7 +1223,7 @@ export class UIManager {
   async loadLeaderboard(mode) {
     if (!this.el.leaderboardList) return;
     try {
-      const resp = await fetch(`/api/leaderboard/${encodeURIComponent(mode)}`);
+      const resp = await fetch(apiUrl(`/api/leaderboard/${encodeURIComponent(mode)}`));
       const data = await resp.json();
       const entries = data.entries || [];
       if (entries.length === 0) {

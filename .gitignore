@@ -1,5 +1,7 @@
 node_modules/
 data/
+dist-playgama/
+dont-drop-it-playgama.zip
 .env
 *.log
 .DS_Store
